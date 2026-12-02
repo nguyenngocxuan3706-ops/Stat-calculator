@@ -1,0 +1,465 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokemon Stat Calculator</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #151923;
+    color: #f1f5f9;
+    font-family: Arial, sans-serif;
+}
+
+.container {
+    max-width: 950px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+    color: #facc15;
+}
+
+.subtitle {
+    text-align: center;
+    color: #94a3b8;
+    margin-bottom: 25px;
+}
+
+.panel {
+    background: #222938;
+    border: 1px solid #374151;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+h2 {
+    font-size: 18px;
+    color: #facc15;
+    margin-top: 0;
+}
+
+.controls {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+label {
+    display: block;
+    font-size: 13px;
+    color: #cbd5e1;
+    margin-bottom: 6px;
+}
+
+input,
+select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #475569;
+    border-radius: 7px;
+    background: #111827;
+    color: white;
+    font-size: 15px;
+    outline: none;
+}
+
+input:focus,
+select:focus {
+    border-color: #eab308;
+}
+
+/* Remove number input arrows */
+input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 12px 10px;
+    text-align: center;
+    border-bottom: 1px solid #374151;
+}
+
+th {
+    color: #facc15;
+    font-size: 13px;
+}
+
+td input {
+    min-width: 75px;
+    text-align: center;
+}
+
+.result {
+    color: #4ade80;
+    font-weight: bold;
+    font-size: 20px;
+}
+
+.stat-name {
+    text-align: left;
+    font-weight: bold;
+}
+
+button {
+    background: #eab308;
+    color: #111827;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #facc15;
+}
+
+.note {
+    color: #94a3b8;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 15px;
+}
+
+@media(max-width: 650px) {
+    body {
+        padding: 12px;
+    }
+
+    .controls {
+        grid-template-columns: 1fr;
+    }
+
+    .panel {
+        padding: 12px;
+        overflow-x: auto;
+    }
+
+    th,
+    td {
+        padding: 8px 5px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>⚡ Pokémon Stat Calculator</h1>
+<p class="subtitle">Base Stat → Actual Stat</p>
+
+<!-- GENERAL SETTINGS -->
+<div class="panel">
+
+<h2>⚙️ General Settings</h2>
+
+<div class="controls">
+
+    <div>
+        <label>Nature</label>
+        <select id="nature" onchange="calculate()">
+            <option value="Adamant">Adamant (+Atk, -Sp.Atk)</option>
+            <option value="Modest">Modest (+Sp.Atk, -Atk)</option>
+            <option value="Timid">Timid (+Spe, -Atk)</option>
+            <option value="Jolly">Jolly (+Spe, -Sp.Atk)</option>
+        </select>
+    </div>
+
+    <div>
+        <label>Level</label>
+        <input
+            type="number"
+            id="level"
+            value="100"
+            min="1"
+            max="100"
+            oninput="calculate()"
+        >
+    </div>
+
+    <div>
+        <label>Extra Multiplier (All Stats)</label>
+        <input
+            type="number"
+            id="extra"
+            value="1"
+            min="0"
+            step="0.01"
+            oninput="calculate()"
+        >
+    </div>
+
+</div>
+</div>
+
+<!-- BASE STATS -->
+<div class="panel">
+
+<h2>📊 Pokémon Base Stats</h2>
+
+<div style="overflow-x:auto">
+
+<table>
+
+<thead>
+<tr>
+    <th>Stat</th>
+    <th>Base Stat</th>
+    <th>Actual Stat</th>
+</tr>
+</thead>
+
+<tbody id="statRows"></tbody>
+
+</table>
+
+</div>
+
+<p class="note">
+IV = 0 | EV = 0 mặc định.<br>
+Extra Multiplier được áp dụng sau Nature và ảnh hưởng đến toàn bộ 6 chỉ số.
+</p>
+
+</div>
+
+<!-- RESULTS -->
+<div class="panel">
+
+<h2>📈 Calculation Results</h2>
+
+<div id="summary"></div>
+
+</div>
+
+<button onclick="resetAll()">Reset</button>
+
+</div>
+
+<script>
+
+// STAT LIST
+const stats = [
+    {id:"hp", name:"HP"},
+    {id:"atk", name:"Attack"},
+    {id:"def", name:"Defense"},
+    {id:"spa", name:"Sp. Attack"},
+    {id:"spd", name:"Sp. Defense"},
+    {id:"spe", name:"Speed"}
+];
+
+// NATURE DATA
+const natureData = {
+    Adamant: ["atk", "spa"],
+    Modest: ["spa", "atk"],
+    Timid: ["spe", "atk"],
+    Jolly: ["spe", "spa"]
+};
+
+// CREATE STAT INPUTS
+function createRows() {
+
+    document.getElementById("statRows").innerHTML =
+        stats.map(s => `
+            <tr>
+                <td class="stat-name">${s.name}</td>
+
+                <td>
+                    <input
+                        type="number"
+                        id="${s.id}_base"
+                        value="100"
+                        min="0"
+                        oninput="calculate()"
+                    >
+                </td>
+
+                <td class="result" id="${s.id}_result">
+                    -
+                </td>
+            </tr>
+        `).join("");
+
+    // Disable mouse wheel on dynamically created inputs
+    disableNumberWheel();
+}
+
+// PREVENT MOUSE WHEEL CHANGING INPUT VALUES
+function disableNumberWheel() {
+
+    document.querySelectorAll('input[type="number"]').forEach(input => {
+
+        if (input.dataset.wheelDisabled) return;
+
+        input.addEventListener("wheel", function(event) {
+            event.preventDefault();
+        }, {passive: false});
+
+        input.dataset.wheelDisabled = "true";
+    });
+}
+
+// CALCULATE STATS
+function calculate() {
+
+    const levelInput = document.getElementById("level");
+    const extraInput = document.getElementById("extra");
+
+    const level = Math.max(
+        1,
+        Math.min(100, Number(levelInput.value) || 1)
+    );
+
+    const extra = Math.max(
+        0,
+        Number(extraInput.value) || 0
+    );
+
+    const nature = document.getElementById("nature").value;
+
+    const [up, down] = natureData[nature];
+
+    let results = [];
+
+    stats.forEach(s => {
+
+        const base = Math.max(
+            0,
+            Number(document.getElementById(s.id + "_base").value) || 0
+        );
+
+        let stat;
+
+        // IV = 0, EV = 0
+        if (s.id === "hp") {
+
+            stat = Math.floor(
+                (2 * base * level) / 100
+            ) + level + 10;
+
+        } else {
+
+            let natureMultiplier = 1;
+
+            if (s.id === up) {
+                natureMultiplier = 1.1;
+            }
+
+            if (s.id === down) {
+                natureMultiplier = 0.9;
+            }
+
+            stat = Math.floor(
+                (
+                    Math.floor((2 * base * level) / 100) + 5
+                ) * natureMultiplier
+            );
+        }
+
+        // EXTRA MULTIPLIER APPLIES TO ALL STATS
+        stat = Math.floor(stat * extra);
+
+        document.getElementById(
+            s.id + "_result"
+        ).textContent = stat;
+
+        results.push({
+            name: s.name,
+            value: stat
+        });
+
+    });
+
+    // UPDATE SUMMARY
+    document.getElementById("summary").innerHTML = `
+
+        <p>
+            Nature:
+            <strong style="color:#facc15">${nature}</strong>
+        </p>
+
+        <p>
+            Level:
+            <strong>${level}</strong>
+        </p>
+
+        <p>
+            Extra Multiplier:
+            <strong>${extra}x</strong>
+        </p>
+
+        <hr style="border-color:#374151">
+
+        ${results.map(r => `
+
+            <div style="
+                display:flex;
+                justify-content:space-between;
+                padding:8px 0;
+            ">
+
+                <span>${r.name}</span>
+
+                <strong style="color:#4ade80">
+                    ${r.value}
+                </strong>
+
+            </div>
+
+        `).join("")}
+
+    `;
+}
+
+// RESET
+function resetAll() {
+
+    document.getElementById("nature").value = "Adamant";
+    document.getElementById("level").value = 100;
+    document.getElementById("extra").value = 1;
+
+    stats.forEach(s => {
+
+        document.getElementById(
+            s.id + "_base"
+        ).value = 100;
+
+    });
+
+    calculate();
+}
+
+// INITIALIZE
+createRows();
+calculate();
+
+</script>
+
+</body>
+</html>
